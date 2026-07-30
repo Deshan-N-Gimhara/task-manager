@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: Check if user is a member of the workspace
+    function isMember(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
+    // Helper: Get member's role
+    function getRole(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role;
+    }
+
+    // Helper: Check if user is owner or admin
+    function isOwnerOrAdmin(workspaceId) {
+      return getRole(workspaceId) in ['owner', 'admin'];
+    }
+
+    // Workspace documents
+    match /workspaces/{workspaceId} {
+      // Any authenticated user can read (needed for listing user's workspaces)
+      allow read: if request.auth != null;
+
+      // Only authenticated users can create
+      allow create: if request.auth != null;
+
+      // Only owner can update/delete workspace
+      allow update: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
+      allow delete: if isMember(workspaceId) && getRole(workspaceId) == 'owner';
+
+      // Members subcollection
+      match /members/{userId} {
+        // Members can read all members
+        allow read: if isMember(workspaceId);
+
+        // First member (owner) can create themselves
+        allow create: if request.auth != null && request.auth.uid == userId;
+
+        // Owner/admin can manage members
+        allow create, update: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
+        allow delete: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
+      }
+
+      // Invite links subcollection
+      match /inviteLinks/{tokenId} {
+        // Owner/admin can manage invite links
+        allow read, write: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
+      }
+
+      // Projects subcollection
+      match /projects/{projectId} {
+        // Members can read projects
+        allow read: if isMember(workspaceId);
+
+        // Any member can create projects
+        allow create: if isMember(workspaceId);
+
+        // Any member can update projects
+        allow update: if isMember(workspaceId);
+
+        // Only owner/admin can delete projects
+        allow delete: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
+
+        // Tasks subcollection
+        match /tasks/{taskId} {
+          allow read, write: if isMember(workspaceId);
+
+          // Comments subcollection
+          match /comments/{commentId} {
+            allow read, write: if isMember(workspaceId);
+          }
+
+          // Activity subcollection
+          match /activity/{activityId} {
+            allow read, write: if isMember(workspaceId);
+          }
+        }
+      }
+    }
+  }
+}
