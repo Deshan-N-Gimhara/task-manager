@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Filter, ArrowUpDown, X } from 'lucide-react';
+import React from 'react';
+import { Filter, ArrowUpDown, X, UserRound, Flag, CircleDot } from 'lucide-react';
 import type { TaskFilters, TaskSort, SortField, SortDirection, Priority, Member, StatusColumn } from '@/types';
 
 interface FilterBarProps {
@@ -16,10 +16,10 @@ interface FilterBarProps {
 }
 
 const SORT_OPTIONS: { value: SortField; label: string }[] = [
-  { value: 'order', label: 'Manual order' },
+  { value: 'order', label: 'Manual' },
   { value: 'dueDate', label: 'Due date' },
   { value: 'priority', label: 'Priority' },
-  { value: 'createdAt', label: 'Created date' },
+  { value: 'createdAt', label: 'Created' },
 ];
 
 const PRIORITIES: { value: Priority; label: string }[] = [
@@ -40,160 +40,143 @@ export function FilterBar({
   onSortChange,
   onClearFilters,
 }: FilterBarProps) {
-  const [showFilterPanel, setShowFilterPanel] = useState(false);
-  const [showSortPanel, setShowSortPanel] = useState(false);
+  const assigneeName = members.find((m) => m.id === filters.assigneeId)?.displayName;
+  const statusName = statuses.find((s) => s.id === filters.status)?.name;
+  const priorityLabel = PRIORITIES.find((p) => p.value === filters.priority)?.label;
+
+  const chips: { key: keyof TaskFilters; label: string }[] = [];
+  if (filters.assigneeId && assigneeName) {
+    chips.push({ key: 'assigneeId', label: `Assignee: ${assigneeName}` });
+  }
+  if (filters.priority && priorityLabel) {
+    chips.push({ key: 'priority', label: `Priority: ${priorityLabel}` });
+  }
+  if (filters.status && statusName) {
+    chips.push({ key: 'status', label: `Status: ${statusName}` });
+  }
+
+  const handleSortChange = (field: SortField) => {
+    const newDir: SortDirection =
+      sort.field === field && sort.direction === 'asc' ? 'desc' : 'asc';
+    onSortChange({ field, direction: sort.field === field ? newDir : 'asc' });
+  };
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="relative">
-        <button
-          onClick={() => {
-            setShowFilterPanel(!showFilterPanel);
-            setShowSortPanel(false);
-          }}
-          className="ui-control border !text-xs"
-          style={{
-            borderColor: hasActiveFilters ? 'var(--accent-primary)' : 'var(--border-default)',
-            color: hasActiveFilters ? 'var(--accent-primary)' : 'var(--text-secondary)',
-            backgroundColor: hasActiveFilters ? 'var(--accent-primary-light)' : 'var(--bg-surface)',
-          }}
-        >
-          <Filter size={13} />
-          Filter
-          {hasActiveFilters && (
-            <span
-              className="w-1.5 h-1.5 rounded-full"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            />
-          )}
-        </button>
-
-        {showFilterPanel && (
-          <div
-            className="absolute right-0 top-full mt-2 w-72 rounded-xl border shadow-lg z-20 animate-scale-in"
-            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}
-          >
-            <div className="p-4 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Filters</span>
-                {hasActiveFilters && (
-                  <button
-                    onClick={() => {
-                      onClearFilters();
-                      setShowFilterPanel(false);
-                    }}
-                    className="text-xs font-medium"
-                    style={{ color: 'var(--accent-primary)' }}
-                  >
-                    Clear all
-                  </button>
-                )}
-              </div>
-
-              <div className="ui-field">
-                <label className="ui-label">Assignee</label>
-                <select
-                  value={filters.assigneeId || ''}
-                  onChange={(e) => onFilterChange('assigneeId', e.target.value || null)}
-                  className="ui-select !min-h-10"
-                >
-                  <option value="">All</option>
-                  {members.map((m) => (
-                    <option key={m.id} value={m.id}>{m.displayName}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ui-field">
-                <label className="ui-label">Priority</label>
-                <select
-                  value={filters.priority || ''}
-                  onChange={(e) => onFilterChange('priority', e.target.value || null)}
-                  className="ui-select !min-h-10"
-                >
-                  <option value="">All</option>
-                  {PRIORITIES.map((p) => (
-                    <option key={p.value} value={p.value}>{p.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ui-field">
-                <label className="ui-label">Status</label>
-                <select
-                  value={filters.status || ''}
-                  onChange={(e) => onFilterChange('status', e.target.value || null)}
-                  className="ui-select !min-h-10"
-                >
-                  <option value="">All</option>
-                  {statuses.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
+    <div className="flex flex-col items-end gap-2 min-w-0 w-full">
+      <div className="filter-bar">
+        <div className="filter-bar-group">
+          <div className={`filter-field ${filters.assigneeId ? 'active' : ''}`}>
+            <span className="filter-field-label">
+              <UserRound size={12} />
+              <span className="hidden sm:inline">Assignee</span>
+            </span>
+            <select
+              value={filters.assigneeId || ''}
+              onChange={(e) => onFilterChange('assigneeId', e.target.value || null)}
+              aria-label="Filter by assignee"
+            >
+              <option value="">All</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName}
+                </option>
+              ))}
+            </select>
           </div>
-        )}
-      </div>
 
-      <div className="relative">
-        <button
-          onClick={() => {
-            setShowSortPanel(!showSortPanel);
-            setShowFilterPanel(false);
-          }}
-          className="ui-control border !text-xs"
-          style={{
-            borderColor: 'var(--border-default)',
-            color: 'var(--text-secondary)',
-            backgroundColor: 'var(--bg-surface)',
-          }}
-        >
-          <ArrowUpDown size={13} />
-          Sort
-        </button>
+          <div className={`filter-field ${filters.priority ? 'active' : ''}`}>
+            <span className="filter-field-label">
+              <Flag size={12} />
+              <span className="hidden sm:inline">Priority</span>
+            </span>
+            <select
+              value={filters.priority || ''}
+              onChange={(e) => onFilterChange('priority', e.target.value || null)}
+              aria-label="Filter by priority"
+            >
+              <option value="">All</option>
+              {PRIORITIES.map((p) => (
+                <option key={p.value} value={p.value}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        {showSortPanel && (
-          <div
-            className="absolute right-0 top-full mt-2 w-56 rounded-xl border shadow-lg z-20 p-2 animate-scale-in"
-            style={{ backgroundColor: 'var(--bg-elevated)', borderColor: 'var(--border-default)' }}
+          <div className={`filter-field ${filters.status ? 'active' : ''}`}>
+            <span className="filter-field-label">
+              <CircleDot size={12} />
+              <span className="hidden sm:inline">Status</span>
+            </span>
+            <select
+              value={filters.status || ''}
+              onChange={(e) => onFilterChange('status', e.target.value || null)}
+              aria-label="Filter by status"
+            >
+              <option value="">All</option>
+              {statuses.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="filter-bar-divider hidden sm:block" />
+
+        <div className={`filter-field ${sort.field !== 'order' ? 'active' : ''}`}>
+          <span className="filter-field-label">
+            <ArrowUpDown size={12} />
+            <span className="hidden sm:inline">Sort</span>
+          </span>
+          <select
+            value={sort.field}
+            onChange={(e) => handleSortChange(e.target.value as SortField)}
+            aria-label="Sort tasks"
           >
             {SORT_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                onClick={() => {
-                  const newDir: SortDirection =
-                    sort.field === option.value && sort.direction === 'asc' ? 'desc' : 'asc';
-                  onSortChange({ field: option.value, direction: newDir });
-                  setShowSortPanel(false);
-                }}
-                className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-sm transition-colors"
-                style={{
-                  backgroundColor: sort.field === option.value ? 'var(--bg-surface-hover)' : 'transparent',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <span>{option.label}</span>
-                {sort.field === option.value && (
-                  <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
-                    {sort.direction === 'asc' ? '↑' : '↓'}
-                  </span>
-                )}
-              </button>
+              <option key={option.value} value={option.value}>
+                {option.label}
+                {sort.field === option.value ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : ''}
+              </option>
             ))}
-          </div>
+          </select>
+        </div>
+
+        {hasActiveFilters && (
+          <button type="button" onClick={onClearFilters} className="filter-clear">
+            <X size={13} />
+            Clear
+          </button>
+        )}
+
+        {!hasActiveFilters && (
+          <span
+            className="hidden xl:inline-flex items-center gap-1.5 px-2 text-[11px] font-semibold uppercase tracking-wide"
+            style={{ color: 'var(--text-tertiary)' }}
+          >
+            <Filter size={12} />
+            Filters
+          </span>
         )}
       </div>
 
-      {hasActiveFilters && (
-        <button
-          onClick={onClearFilters}
-          className="ui-control !px-2.5 border"
-          style={{ borderColor: 'var(--border-default)', color: 'var(--text-tertiary)' }}
-          title="Clear filters"
-        >
-          <X size={14} />
-        </button>
+      {chips.length > 0 && (
+        <div className="filter-chips">
+          {chips.map((chip) => (
+            <span key={chip.key} className="filter-chip">
+              {chip.label}
+              <button
+                type="button"
+                onClick={() => onFilterChange(chip.key, null)}
+                aria-label={`Remove ${chip.label}`}
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+        </div>
       )}
     </div>
   );

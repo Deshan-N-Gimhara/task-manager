@@ -33,33 +33,17 @@ export function TopBar({
   const { resolvedTheme, setTheme } = useTheme();
 
   return (
-    <header
-      className="flex items-center justify-between gap-4 px-4 lg:px-6 border-b shrink-0"
-      style={{
-        height: 'var(--topbar-height)',
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-default)',
-      }}
-    >
-      <div className="flex items-center gap-2 min-w-0">
+    <header className="topbar">
+      <div className="topbar-left">
         {breadcrumbs.map((crumb, i) => (
           <React.Fragment key={i}>
-            {i > 0 && (
-              <span className="text-sm shrink-0" style={{ color: 'var(--text-tertiary)' }}>/</span>
-            )}
+            {i > 0 && <span className="topbar-sep">/</span>}
             {crumb.href ? (
-              <a
-                href={crumb.href}
-                className="text-sm hover:underline truncate"
-                style={{ color: i === breadcrumbs.length - 1 ? 'var(--text-primary)' : 'var(--text-secondary)' }}
-              >
+              <a href={crumb.href} className="topbar-crumb link truncate">
                 {crumb.label}
               </a>
             ) : (
-              <span
-                className="text-sm font-semibold truncate"
-                style={{ color: 'var(--text-primary)' }}
-              >
+              <span className={`topbar-crumb truncate ${i === breadcrumbs.length - 1 ? 'current' : ''}`}>
                 {crumb.label}
               </span>
             )}
@@ -67,32 +51,21 @@ export function TopBar({
         ))}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="topbar-right">
         {showViewToggle && onViewChange && (
-          <div
-            className="flex items-center rounded-lg border p-1"
-            style={{ borderColor: 'var(--border-default)', backgroundColor: 'var(--bg-primary)' }}
-          >
+          <div className="topbar-view-toggle">
             <button
+              type="button"
               onClick={() => onViewChange('list')}
-              className="ui-control !min-h-8 !px-2.5 !text-xs"
-              style={{
-                backgroundColor: view === 'list' ? 'var(--bg-surface)' : 'transparent',
-                color: view === 'list' ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                boxShadow: view === 'list' ? 'var(--shadow-sm)' : 'none',
-              }}
+              className={`topbar-view-btn ${view === 'list' ? 'active' : ''}`}
             >
               <List size={14} />
               List
             </button>
             <button
+              type="button"
               onClick={() => onViewChange('board')}
-              className="ui-control !min-h-8 !px-2.5 !text-xs"
-              style={{
-                backgroundColor: view === 'board' ? 'var(--bg-surface)' : 'transparent',
-                color: view === 'board' ? 'var(--text-primary)' : 'var(--text-tertiary)',
-                boxShadow: view === 'board' ? 'var(--shadow-sm)' : 'none',
-              }}
+              className={`topbar-view-btn ${view === 'board' ? 'active' : ''}`}
             >
               <LayoutGrid size={14} />
               Board
@@ -101,6 +74,7 @@ export function TopBar({
         )}
 
         <button
+          type="button"
           onClick={onSearch}
           className="ui-control border"
           style={{
@@ -114,13 +88,18 @@ export function TopBar({
           <span className="hidden sm:inline">Search...</span>
           <kbd
             className="hidden sm:inline text-[11px] px-1.5 py-0.5 rounded border ml-1"
-            style={{ borderColor: 'var(--border-default)', backgroundColor: 'var(--bg-primary)', color: 'var(--text-tertiary)' }}
+            style={{
+              borderColor: 'var(--border-default)',
+              backgroundColor: 'var(--bg-primary)',
+              color: 'var(--text-tertiary)',
+            }}
           >
             ⌘K
           </kbd>
         </button>
 
         <button
+          type="button"
           onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
           className="ui-control !px-2.5 border"
           style={{
@@ -135,12 +114,13 @@ export function TopBar({
 
         {showNewTask && (
           <button
+            type="button"
             onClick={onNewTask}
             className="ui-control text-white"
             style={{ backgroundColor: 'var(--accent-primary)' }}
           >
             <Plus size={15} />
-            New task
+            <span className="hidden sm:inline">New task</span>
           </button>
         )}
       </div>

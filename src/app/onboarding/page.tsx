@@ -2,12 +2,34 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import { useAuth } from '@/contexts/AuthContext';
-import { createWorkspace } from '@/lib/firestore';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
-import { Plus, Link as LinkIcon, ArrowRight, Layers } from 'lucide-react';
+import { createWorkspace, findFirstUserWorkspaceId } from '@/lib/firestore';
+import { Avatar } from '@/components/ui/Avatar';
+import {
+  Plus,
+  Link as LinkIcon,
+  ArrowRight,
+  ArrowLeft,
+  Layers,
+} from 'lucide-react';
 import { toast } from 'sonner';
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-auth',
+});
+
+function WaypointMark({ size = 26 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 2L2 7l10 5 10-5-10-5z" />
+      <path d="M2 17l10 5 10-5" />
+      <path d="M2 12l10 5 10-5" />
+    </svg>
+  );
+}
 
 export default function OnboardingPage() {
   const { user, loading: authLoading } = useAuth();
@@ -17,32 +39,23 @@ export default function OnboardingPage() {
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Redirect unauthenticated users
   useEffect(() => {
     if (!authLoading && !user) {
       router.push('/login');
     }
   }, [authLoading, user, router]);
 
-  // Check if user already has workspaces
   useEffect(() => {
     if (!user) return;
 
     const checkWorkspaces = async () => {
       try {
-        const wsSnap = await getDocs(collection(db, 'workspaces'));
-        for (const wsDoc of wsSnap.docs) {
-          const membersSnap = await getDocs(
-            collection(db, 'workspaces', wsDoc.id, 'members')
-          );
-          const isMember = membersSnap.docs.some((d) => d.id === user.uid);
-          if (isMember) {
-            router.push(`/${wsDoc.id}/my-tasks`);
-            return;
-          }
+        const workspaceId = await findFirstUserWorkspaceId(user.uid);
+        if (workspaceId) {
+          router.push(`/${workspaceId}/my-tasks`);
         }
       } catch {
-        // User has no workspaces, stay on onboarding
+        // Stay on onboarding
       }
     };
 
@@ -52,7 +65,10 @@ export default function OnboardingPage() {
   if (authLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: 'var(--bg-primary)' }}>
-        <div className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--accent-primary)', borderTopColor: 'transparent' }} />
+        <div
+          className="w-8 h-8 border-2 border-t-transparent rounded-full animate-spin"
+          style={{ borderColor: 'var(--accent-primary)', borderTopColor: 'transparent' }}
+        />
       </div>
     );
   }
@@ -85,7 +101,6 @@ export default function OnboardingPage() {
 
     setLoading(true);
     try {
-      // Extract token from URL or plain code
       let token = inviteCode.trim();
       if (token.includes('/invite/')) {
         token = token.split('/invite/').pop() || token;
@@ -114,112 +129,85 @@ export default function OnboardingPage() {
     }
   };
 
+  const firstName = user.displayName?.split(' ')[0] || 'there';
+
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-10" style={{ backgroundColor: 'var(--bg-primary)' }}>
-      <div className="w-full max-w-lg animate-fade-in-up">
-        {/* Logo */}
-        <div className="flex items-center gap-2.5 mb-10 justify-center">
-          <div className="w-11 h-11 rounded-xl flex items-center justify-center" style={{ backgroundColor: 'var(--accent-primary)' }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 2L2 7l10 5 10-5-10-5z" />
-              <path d="M2 17l10 5 10-5" />
-              <path d="M2 12l10 5 10-5" />
-            </svg>
+    <div className={`onboard-page ${jakarta.variable}`}>
+      <div className="onboard-shell">
+        <div className="onboard-brand">
+          <span className="onboard-brand-mark">
+            <WaypointMark />
+          </span>
+          <h1 className="onboard-brand-name">Waypoint</h1>
+          <p className="onboard-brand-sub">
+            Set up your workspace and start organizing work with clarity.
+          </p>
+          <div className="onboard-user">
+            <Avatar
+              userId={user.uid}
+              name={user.displayName || user.email || '?'}
+              size="sm"
+            />
+            Signed in as {user.displayName || user.email}
           </div>
-          <span className="text-xl font-bold" style={{ color: 'var(--text-primary)' }}>Waypoint</span>
         </div>
 
         {mode === 'choose' && (
-          <>
-            <div className="text-center mb-8">
-              <h1 className="text-2xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-                Welcome, {user.displayName || 'there'}!
-              </h1>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                How would you like to get started?
-              </p>
+          <div className="onboard-panel">
+            <div className="onboard-panel-head">
+              <h2>Welcome, {firstName}</h2>
+              <p>Choose how you want to get started.</p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <button
-                onClick={() => setMode('create')}
-                className="group p-6 rounded-2xl border text-left transition-all duration-200 hover:shadow-lg"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-default)',
-                  boxShadow: 'var(--shadow-sm)',
-                }}
-              >
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 transition-colors"
-                  style={{ backgroundColor: 'var(--accent-primary-light)' }}
-                >
-                  <Plus size={22} style={{ color: 'var(--accent-primary)' }} />
-                </div>
-                <h3 className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-                  Create a workspace
-                </h3>
-                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Set up a new workspace for your team or personal use.
-                </p>
+            <div className="onboard-choices">
+              <button type="button" onClick={() => setMode('create')} className="onboard-choice">
+                <span className="onboard-choice-icon">
+                  <Plus size={20} />
+                </span>
+                <h3>Create a workspace</h3>
+                <p>Start fresh with a workspace for your team or personal projects.</p>
+                <span className="onboard-choice-cta">
+                  Continue
+                  <ArrowRight size={14} />
+                </span>
               </button>
 
-              <button
-                onClick={() => setMode('join')}
-                className="group p-6 rounded-2xl border text-left transition-all duration-200 hover:shadow-lg"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-default)',
-                  boxShadow: 'var(--shadow-sm)',
-                }}
-              >
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center mb-4 transition-colors"
-                  style={{ backgroundColor: 'var(--accent-primary-light)' }}
-                >
-                  <LinkIcon size={22} style={{ color: 'var(--accent-primary)' }} />
-                </div>
-                <h3 className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-                  Join a workspace
-                </h3>
-                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  Use an invite link to join an existing workspace.
-                </p>
+              <button type="button" onClick={() => setMode('join')} className="onboard-choice">
+                <span className="onboard-choice-icon">
+                  <LinkIcon size={20} />
+                </span>
+                <h3>Join a workspace</h3>
+                <p>Use an invite link to collaborate with an existing team.</p>
+                <span className="onboard-choice-cta">
+                  Continue
+                  <ArrowRight size={14} />
+                </span>
               </button>
             </div>
-          </>
+          </div>
         )}
 
         {mode === 'create' && (
-          <div
-            className="rounded-2xl border p-8"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-xl)' }}
-          >
-            <button
-              onClick={() => setMode('choose')}
-              className="text-sm mb-6 hover:underline"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              ← Back
+          <div className="onboard-panel onboard-form-card">
+            <button type="button" onClick={() => setMode('choose')} className="onboard-back">
+              <ArrowLeft size={14} />
+              Back
             </button>
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-5" style={{ backgroundColor: 'var(--accent-primary-light)' }}>
-              <Layers size={22} style={{ color: 'var(--accent-primary)' }} />
+            <div className="onboard-form-icon">
+              <Layers size={22} />
             </div>
-            <h2 className="text-xl font-bold mb-1.5 tracking-tight" style={{ color: 'var(--text-primary)' }}>
-              Create your workspace
-            </h2>
-            <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-              Give your workspace a name. You can change this later.
-            </p>
+            <h2>Create your workspace</h2>
+            <p>Give it a clear name. You can rename it anytime from settings.</p>
 
-            <form onSubmit={handleCreateWorkspace} className="space-y-5">
+            <form onSubmit={handleCreateWorkspace} className="onboard-form">
               <div className="ui-field">
-                <label className="ui-label">Workspace name</label>
+                <label className="ui-label" htmlFor="workspace-name">Workspace name</label>
                 <input
+                  id="workspace-name"
                   type="text"
                   value={workspaceName}
                   onChange={(e) => setWorkspaceName(e.target.value)}
-                  placeholder="e.g., My Team, Acme Corp"
+                  placeholder="e.g. Acme Product, Personal"
                   className="ui-input"
                   autoFocus
                   required
@@ -229,7 +217,7 @@ export default function OnboardingPage() {
               <button
                 type="submit"
                 disabled={loading || !workspaceName.trim()}
-                className="w-full ui-control ui-btn-primary !min-h-11 disabled:opacity-50"
+                className="ui-control ui-btn-primary onboard-submit disabled:opacity-50"
               >
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -245,35 +233,26 @@ export default function OnboardingPage() {
         )}
 
         {mode === 'join' && (
-          <div
-            className="rounded-2xl border p-8"
-            style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-default)', boxShadow: 'var(--shadow-xl)' }}
-          >
-            <button
-              onClick={() => setMode('choose')}
-              className="text-sm mb-6 hover:underline"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              ← Back
+          <div className="onboard-panel onboard-form-card">
+            <button type="button" onClick={() => setMode('choose')} className="onboard-back">
+              <ArrowLeft size={14} />
+              Back
             </button>
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-5" style={{ backgroundColor: 'var(--accent-primary-light)' }}>
-              <LinkIcon size={22} style={{ color: 'var(--accent-primary)' }} />
+            <div className="onboard-form-icon">
+              <LinkIcon size={22} />
             </div>
-            <h2 className="text-xl font-bold mb-1.5 tracking-tight" style={{ color: 'var(--text-primary)' }}>
-              Join a workspace
-            </h2>
-            <p className="text-sm mb-6" style={{ color: 'var(--text-secondary)' }}>
-              Paste the invite link or code you received.
-            </p>
+            <h2>Join a workspace</h2>
+            <p>Paste the invite link or code your teammate shared with you.</p>
 
-            <form onSubmit={handleJoinWorkspace} className="space-y-5">
+            <form onSubmit={handleJoinWorkspace} className="onboard-form">
               <div className="ui-field">
-                <label className="ui-label">Invite link or code</label>
+                <label className="ui-label" htmlFor="invite-code">Invite link or code</label>
                 <input
+                  id="invite-code"
                   type="text"
                   value={inviteCode}
                   onChange={(e) => setInviteCode(e.target.value)}
-                  placeholder="Paste your invite link here..."
+                  placeholder="Paste invite link here"
                   className="ui-input"
                   autoFocus
                   required
@@ -283,7 +262,7 @@ export default function OnboardingPage() {
               <button
                 type="submit"
                 disabled={loading || !inviteCode.trim()}
-                className="w-full ui-control ui-btn-primary !min-h-11 disabled:opacity-50"
+                className="ui-control ui-btn-primary onboard-submit disabled:opacity-50"
               >
                 {loading ? (
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

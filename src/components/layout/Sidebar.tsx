@@ -8,6 +8,7 @@ import { useWorkspace } from '@/contexts/WorkspaceContext';
 import { useProjects } from '@/hooks/useProjects';
 import { Avatar } from '@/components/ui/Avatar';
 import { ProjectListSkeleton } from '@/components/ui/Skeleton';
+import { getAvatarColor } from '@/types';
 import {
   CheckSquare,
   Settings,
@@ -130,7 +131,7 @@ export function Sidebar({ workspaceId, collapsed, onToggle, onCreateProject }: S
   return (
     <aside className="sidebar" style={{ width: 'var(--sidebar-width)' }}>
       {/* Brand + workspace */}
-      <div className="relative px-3 pt-4 pb-3" ref={wsMenuRef}>
+      <div className="px-3 pt-4 pb-3">
         <div className="flex items-center gap-2 mb-3 px-1">
           <div
             className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0"
@@ -156,87 +157,97 @@ export function Sidebar({ workspaceId, collapsed, onToggle, onCreateProject }: S
           </button>
         </div>
 
-        <button
-          onClick={() => {
-            setShowWsSwitcher((v) => !v);
-            setShowUserMenu(false);
-          }}
-          className={`sidebar-ws-btn ${showWsSwitcher ? 'open' : ''}`}
-        >
-          <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-sm shrink-0"
-            style={{
-              background: 'linear-gradient(145deg, var(--accent-primary) 0%, var(--accent-primary-hover) 100%)',
+        <div className="relative" ref={wsMenuRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setShowWsSwitcher((v) => !v);
+              setShowUserMenu(false);
             }}
+            className={`sidebar-ws-btn ${showWsSwitcher ? 'open' : ''}`}
+            aria-expanded={showWsSwitcher}
+            aria-haspopup="listbox"
           >
-            {currentWorkspace?.name?.charAt(0)?.toUpperCase() || 'W'}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-[13.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
-              {currentWorkspace?.name || 'Workspace'}
-            </div>
-            <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
-              {currentWorkspace?.planTier || 'Starter'} plan
-            </div>
-          </div>
-          <ChevronDown
-            size={15}
-            className="shrink-0 transition-transform"
-            style={{
-              color: 'var(--text-tertiary)',
-              transform: showWsSwitcher ? 'rotate(180deg)' : 'none',
-            }}
-          />
-        </button>
-
-        {showWsSwitcher && (
-          <div className="sidebar-dropdown left-3 right-3 top-full mt-2">
-            <div className="px-3 pt-3 pb-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>
-                Workspaces
+            <span
+              className="sidebar-ws-mark"
+              style={{ backgroundColor: getAvatarColor(workspaceId) }}
+            >
+              {currentWorkspace?.name?.charAt(0)?.toUpperCase() || 'W'}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13.5px] font-semibold truncate leading-tight" style={{ color: 'var(--text-primary)' }}>
+                {currentWorkspace?.name || 'Workspace'}
+              </div>
+              <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--text-tertiary)' }}>
+                {currentWorkspace?.planTier || 'Starter'} plan
               </div>
             </div>
-            <div className="p-1.5 space-y-0.5 max-h-56 overflow-y-auto">
-              {workspaces.map((ws) => (
+            <ChevronDown
+              size={15}
+              className="shrink-0 transition-transform"
+              style={{
+                color: 'var(--text-tertiary)',
+                transform: showWsSwitcher ? 'rotate(180deg)' : 'none',
+              }}
+            />
+          </button>
+
+          {showWsSwitcher && (
+            <div className="sidebar-ws-menu" role="listbox" aria-label="Workspaces">
+              <div className="sidebar-ws-menu-label">Workspaces</div>
+              <div className="sidebar-ws-menu-list">
+                {workspaces.map((ws) => {
+                  const active = ws.id === workspaceId;
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => {
+                        setCurrentWorkspaceId(ws.id);
+                        router.push(`/${ws.id}/my-tasks`);
+                        setShowWsSwitcher(false);
+                      }}
+                      className={`sidebar-ws-item ${active ? 'active' : ''}`}
+                    >
+                      <span
+                        className="sidebar-ws-mark !w-8 !h-8 !rounded-lg !text-[11px]"
+                        style={{ backgroundColor: getAvatarColor(ws.id) }}
+                      >
+                        {ws.name?.charAt(0)?.toUpperCase()}
+                      </span>
+                      <span className="sidebar-ws-item-copy">
+                        <span className="sidebar-ws-item-name truncate">{ws.name}</span>
+                        <span className="sidebar-ws-item-meta">{ws.planTier || 'Starter'} plan</span>
+                      </span>
+                      {active && (
+                        <span className="sidebar-ws-check">
+                          <Check size={12} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="sidebar-ws-menu-footer">
                 <button
-                  key={ws.id}
+                  type="button"
                   onClick={() => {
-                    setCurrentWorkspaceId(ws.id);
-                    router.push(`/${ws.id}/my-tasks`);
                     setShowWsSwitcher(false);
+                    router.push('/onboarding');
                   }}
-                  className={`sidebar-dropdown-item ${ws.id === workspaceId ? 'active' : ''}`}
+                  className="sidebar-ws-create"
                 >
-                  <div
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-white font-bold text-[11px] shrink-0"
-                    style={{ backgroundColor: 'var(--accent-primary)' }}
-                  >
-                    {ws.name?.charAt(0)?.toUpperCase()}
-                  </div>
-                  <span className="truncate flex-1 font-medium">{ws.name}</span>
-                  {ws.id === workspaceId && <Check size={14} />}
+                  <span className="sidebar-ws-create-icon">
+                    <Plus size={14} />
+                  </span>
+                  Create workspace
                 </button>
-              ))}
+              </div>
             </div>
-            <div className="border-t p-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
-              <button
-                onClick={() => {
-                  setShowWsSwitcher(false);
-                  router.push('/onboarding');
-                }}
-                className="sidebar-dropdown-item"
-              >
-                <span
-                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ backgroundColor: 'var(--bg-surface-hover)', color: 'var(--text-secondary)' }}
-                >
-                  <Plus size={14} />
-                </span>
-                <span className="font-medium">Create workspace</span>
-              </button>
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Navigation */}
