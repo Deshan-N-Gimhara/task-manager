@@ -7,6 +7,9 @@ import {
   deleteDoc,
   getDoc,
   getDocs,
+  query,
+  where,
+  arrayUnion,
   serverTimestamp,
   increment,
   Timestamp,
@@ -28,6 +31,95 @@ import {
 
 // ── Workspace Operations ───────────────────────────────────────────────
 
+/** Persist membership on the user doc so workspaces can be listed securely. */
+export async function linkUserToWorkspace(
+  userId: string,
+  workspaceId: string,
+): Promise<void> {
+  const memberRef = doc(db, "workspaces", workspaceId, "members", userId);
+  const memberSnap = await getDoc(memberRef);
+  if (!memberSnap.exists()) return;
+
+  await setDoc(
+    doc(db, "users", userId),
+    {
+      workspaceIds: arrayUnion(workspaceId),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+
+  if (!memberSnap.data().userId) {
+    await updateDoc(memberRef, { userId });
+  }
+
+  if (typeof window !== "undefined") {
+    window.localStorage.setItem("waypoint-last-workspace", workspaceId);
+  }
+}
+
+async function fetchWorkspace(workspaceId: string): Promise<Workspace | null> {
+  const wsSnap = await getDoc(doc(db, "workspaces", workspaceId));
+  if (!wsSnap.exists()) return null;
+  return { id: wsSnap.id, ...wsSnap.data() } as Workspace;
+}
+
+/** Workspaces the user owns or is linked to. */
+export async function getUserWorkspaces(userId: string): Promise<Workspace[]> {
+  const byId = new Map<string, Workspace>();
+
+  const add = (ws: Workspace | null) => {
+    if (ws) byId.set(ws.id, ws);
+  };
+
+  // 1) Owned workspaces (covers legacy creator workspaces)
+  const ownedSnap = await getDocs(
+    query(collection(db, "workspaces"), where("ownerId", "==", userId)),
+  );
+  for (const d of ownedSnap.docs) {
+    add({ id: d.id, ...d.data() } as Workspace);
+    void linkUserToWorkspace(userId, d.id).catch(() => {});
+  }
+
+  // 2) Linked workspace ids on user profile (covers joined-as-member)
+  const userSnap = await getDoc(doc(db, "users", userId));
+  const linkedIds = (userSnap.data()?.workspaceIds as string[] | undefined) || [];
+  await Promise.all(
+    linkedIds.map(async (id) => {
+      if (byId.has(id)) return;
+      add(await fetchWorkspace(id));
+    }),
+  );
+
+  // 3) Last-opened workspace fallback
+  if (byId.size === 0 && typeof window !== "undefined") {
+    const lastId = window.localStorage.getItem("waypoint-last-workspace");
+    if (lastId) {
+      const memberSnap = await getDoc(
+        doc(db, "workspaces", lastId, "members", userId),
+      );
+      if (memberSnap.exists()) {
+        await linkUserToWorkspace(userId, lastId);
+        add(await fetchWorkspace(lastId));
+      }
+    }
+  }
+
+  return Array.from(byId.values()).sort((a, b) =>
+    (a.name || "").localeCompare(b.name || ""),
+  );
+}
+
+/**
+ * Returns the first workspace id the user belongs to, or null.
+ */
+export async function findFirstUserWorkspaceId(
+  userId: string,
+): Promise<string | null> {
+  const workspaces = await getUserWorkspaces(userId);
+  return workspaces[0]?.id ?? null;
+}
+
 export async function createWorkspace(
   userId: string,
   userEmail: string,
@@ -43,12 +135,15 @@ export async function createWorkspace(
 
   // Add creator as owner member
   await setDoc(doc(db, "workspaces", wsRef.id, "members", userId), {
+    userId,
     role: "owner",
     displayName: userName || userEmail.split("@")[0],
     email: userEmail,
     avatarColor: getAvatarColor(userId),
     joinedAt: serverTimestamp(),
   });
+
+  await linkUserToWorkspace(userId, wsRef.id);
 
   return wsRef.id;
 }
@@ -75,6 +170,7 @@ export async function addMember(
   role: "owner" | "admin" | "member" = "member",
 ) {
   await setDoc(doc(db, "workspaces", workspaceId, "members", userId), {
+    userId,
     role,
     displayName: displayName || email.split("@")[0],
     email,

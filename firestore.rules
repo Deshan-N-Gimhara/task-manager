@@ -2,76 +2,77 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper: Check if user is a member of the workspace
-    function isMember(workspaceId) {
-      return exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    function isSignedIn() {
+      return request.auth != null;
     }
 
-    // Helper: Get member's role
+    function isMember(workspaceId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
     function getRole(workspaceId) {
       return get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role;
     }
 
-    // Helper: Check if user is owner or admin
     function isOwnerOrAdmin(workspaceId) {
       return getRole(workspaceId) in ['owner', 'admin'];
     }
 
-    // Workspace documents
+    function isOwnMemberDoc(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Per-user index of workspace memberships
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
     match /workspaces/{workspaceId} {
-      // Any authenticated user can read (needed for listing user's workspaces)
-      allow read: if request.auth != null;
+      // Members can read; owners can also query by ownerId
+      allow read: if isMember(workspaceId)
+        || (isSignedIn() && resource.data.ownerId == request.auth.uid);
 
-      // Only authenticated users can create
-      allow create: if request.auth != null;
+      allow create: if isSignedIn()
+        && request.resource.data.ownerId == request.auth.uid;
 
-      // Only owner can update/delete workspace
       allow update: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
       allow delete: if isMember(workspaceId) && getRole(workspaceId) == 'owner';
 
-      // Members subcollection
       match /members/{userId} {
-        // Members can read all members
-        allow read: if isMember(workspaceId);
+        // Own doc by path OR by userId field (collection group) OR workspace peers
+        allow read: if isOwnMemberDoc(userId)
+          || (isSignedIn() && resource.data.userId == request.auth.uid)
+          || isMember(workspaceId);
 
-        // First member (owner) can create themselves
-        allow create: if request.auth != null && request.auth.uid == userId;
+        allow create: if (isOwnMemberDoc(userId)
+            && request.resource.data.userId == request.auth.uid)
+          || (isMember(workspaceId) && isOwnerOrAdmin(workspaceId)
+            && request.resource.data.userId == userId);
 
-        // Owner/admin can manage members
-        allow create, update: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
+        allow update: if isOwnMemberDoc(userId)
+          || (isMember(workspaceId) && isOwnerOrAdmin(workspaceId));
+
         allow delete: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
       }
 
-      // Invite links subcollection
       match /inviteLinks/{tokenId} {
-        // Owner/admin can manage invite links
         allow read, write: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
       }
 
-      // Projects subcollection
       match /projects/{projectId} {
-        // Members can read projects
         allow read: if isMember(workspaceId);
-
-        // Any member can create projects
         allow create: if isMember(workspaceId);
-
-        // Any member can update projects
         allow update: if isMember(workspaceId);
-
-        // Only owner/admin can delete projects
         allow delete: if isMember(workspaceId) && isOwnerOrAdmin(workspaceId);
 
-        // Tasks subcollection
         match /tasks/{taskId} {
           allow read, write: if isMember(workspaceId);
 
-          // Comments subcollection
           match /comments/{commentId} {
             allow read, write: if isMember(workspaceId);
           }
 
-          // Activity subcollection
           match /activity/{activityId} {
             allow read, write: if isMember(workspaceId);
           }

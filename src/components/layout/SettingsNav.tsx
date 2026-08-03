@@ -9,10 +9,34 @@ interface SettingsNavProps {
 }
 
 const items = [
-  { key: 'general' as const, label: 'General', href: (id: string) => `/${id}/settings`, icon: Settings },
-  { key: 'members' as const, label: 'Members', href: (id: string) => `/${id}/settings/members`, icon: Users },
-  { key: 'billing' as const, label: 'Billing', href: (id: string) => `/${id}/billing`, icon: CreditCard },
-  { key: 'account' as const, label: 'Profile', href: (id: string) => `/${id}/account`, icon: UserRound },
+  {
+    key: 'general' as const,
+    label: 'General',
+    hint: 'Workspace details',
+    href: (id: string) => `/${id}/settings`,
+    icon: Settings,
+  },
+  {
+    key: 'members' as const,
+    label: 'Members',
+    hint: 'People & invites',
+    href: (id: string) => `/${id}/settings/members`,
+    icon: Users,
+  },
+  {
+    key: 'billing' as const,
+    label: 'Billing',
+    hint: 'Plans & usage',
+    href: (id: string) => `/${id}/billing`,
+    icon: CreditCard,
+  },
+  {
+    key: 'account' as const,
+    label: 'Profile',
+    hint: 'You & appearance',
+    href: (id: string) => `/${id}/account`,
+    icon: UserRound,
+  },
 ];
 
 export function SettingsNav({ workspaceId, active }: SettingsNavProps) {
@@ -27,8 +51,13 @@ export function SettingsNav({ workspaceId, active }: SettingsNavProps) {
             href={item.href(workspaceId)}
             className={`settings-nav-link ${isActive ? 'active' : ''}`}
           >
-            <Icon size={16} />
-            {item.label}
+            <span className="settings-nav-icon">
+              <Icon size={16} />
+            </span>
+            <span className="settings-nav-text">
+              <span className="settings-nav-label">{item.label}</span>
+              <span className="settings-nav-hint">{item.hint}</span>
+            </span>
           </Link>
         );
       })}

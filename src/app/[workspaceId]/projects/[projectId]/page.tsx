@@ -127,67 +127,72 @@ export default function ProjectPage({
       />
 
       {/* Project header */}
-      <div
-        className="px-4 lg:px-6 py-4 border-b flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-surface)' }}
-      >
-        <div className="min-w-0">
-          <div className="flex items-center gap-3 min-w-0">
-            {project?.color && (
-              <div
-                className="w-3.5 h-3.5 rounded-full shrink-0"
-                style={{ backgroundColor: project.color }}
-              />
-            )}
+      <div className="project-header">
+        <div className="project-title-row">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3 min-w-0">
+              {project?.color && (
+                <div
+                  className="w-3.5 h-3.5 rounded-full shrink-0"
+                  style={{ backgroundColor: project.color }}
+                />
+              )}
 
-            {editingName && canEdit ? (
-              <input
-                type="text"
-                value={projectName}
-                onChange={(e) => setProjectName(e.target.value)}
-                onBlur={handleSaveName}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSaveName();
-                  if (e.key === 'Escape') {
-                    setProjectName(project?.name || '');
-                    setEditingName(false);
-                  }
-                }}
-                className="text-xl font-bold bg-transparent outline-none border-b-2 w-full max-w-md"
-                style={{
-                  color: 'var(--text-primary)',
-                  borderColor: 'var(--accent-primary)',
-                }}
-                autoFocus
-              />
-            ) : (
-              <h1
-                className="text-xl font-bold truncate cursor-pointer"
-                style={{ color: 'var(--text-primary)' }}
-                onClick={() => canEdit && setEditingName(true)}
-                title={canEdit ? 'Click to edit' : undefined}
+              {editingName && canEdit ? (
+                <input
+                  type="text"
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                  onBlur={handleSaveName}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveName();
+                    if (e.key === 'Escape') {
+                      setProjectName(project?.name || '');
+                      setEditingName(false);
+                    }
+                  }}
+                  className="text-xl font-bold bg-transparent outline-none border-b-2 w-full max-w-md"
+                  style={{
+                    color: 'var(--text-primary)',
+                    borderColor: 'var(--accent-primary)',
+                  }}
+                  autoFocus
+                />
+              ) : (
+                <h1
+                  className="text-xl font-bold truncate cursor-pointer tracking-tight"
+                  style={{ color: 'var(--text-primary)' }}
+                  onClick={() => canEdit && setEditingName(true)}
+                  title={canEdit ? 'Click to edit' : undefined}
+                >
+                  {project?.name || 'Loading...'}
+                </h1>
+              )}
+            </div>
+            {project?.description && (
+              <p
+                className="text-sm mt-1.5 truncate"
+                style={{ color: 'var(--text-secondary)', paddingLeft: '26px' }}
               >
-                {project?.name || 'Loading...'}
-              </h1>
+                {project.description}
+              </p>
             )}
           </div>
-          {project?.description && (
-            <p className="text-sm mt-1.5 truncate pl-6.5" style={{ color: 'var(--text-secondary)', paddingLeft: '26px' }}>
-              {project.description}
-            </p>
-          )}
+
+          <div className="shrink-0 pt-0.5">
+            <AvatarGroup
+              users={members.map((m) => ({
+                id: m.id,
+                name: m.displayName,
+                color: m.avatarColor,
+              }))}
+              max={4}
+              size="sm"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 flex-wrap">
-          <AvatarGroup
-            users={members.map((m) => ({
-              id: m.id,
-              name: m.displayName,
-              color: m.avatarColor,
-            }))}
-            max={4}
-            size="sm"
-          />
+        <div className="project-filter-row">
           <FilterBar
             filters={filters}
             sort={sort}

@@ -33,7 +33,8 @@ export interface Workspace {
 // ── Member ───────────────────────────────────────────────────────────
 
 export interface Member {
-  id: string; // userId
+  id: string; // userId (doc id)
+  userId?: string; // same as id — used for collectionGroup queries
   role: Role;
   displayName: string;
   email: string;

@@ -3,8 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { findFirstUserWorkspaceId } from '@/lib/firestore';
 
 export default function HomePage() {
   const { user, loading } = useAuth();
@@ -22,23 +21,17 @@ export default function HomePage() {
       }
 
       try {
-        const wsSnap = await getDocs(collection(db, 'workspaces'));
-        for (const wsDoc of wsSnap.docs) {
-          const membersSnap = await getDocs(
-            collection(db, 'workspaces', wsDoc.id, 'members')
-          );
-          if (membersSnap.docs.some((d) => d.id === user.uid)) {
-            redirected.current = true;
-            router.replace(`/${wsDoc.id}/my-tasks`);
-            return;
-          }
+        const workspaceId = await findFirstUserWorkspaceId(user.uid);
+        redirected.current = true;
+        if (workspaceId) {
+          router.replace(`/${workspaceId}/my-tasks`);
+        } else {
+          router.replace('/onboarding');
         }
       } catch {
-        // Fall through to onboarding
+        redirected.current = true;
+        router.replace('/onboarding');
       }
-
-      redirected.current = true;
-      router.replace('/onboarding');
     };
 
     void go();

@@ -1,15 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   collection,
   doc,
   onSnapshot,
-  query,
-  where,
-  getDocs,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getUserWorkspaces, linkUserToWorkspace } from '@/lib/firestore';
 import { useAuth } from './AuthContext';
 import type { Workspace, Member, Role } from '@/types';
 
@@ -21,6 +19,7 @@ interface WorkspaceContextValue {
   userRole: Role | null;
   loading: boolean;
   setCurrentWorkspaceId: (id: string) => void;
+  refreshWorkspaces: () => Promise<void>;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
@@ -40,7 +39,55 @@ export function WorkspaceProvider({
   const [loading, setLoading] = useState(true);
   const [currentWorkspaceId, setCurrentWorkspaceId] = useState(workspaceId || '');
 
-  // Listen for all workspaces the user belongs to
+  const refreshWorkspaces = async () => {
+    if (!user) {
+      setWorkspaces([]);
+      return;
+    }
+    try {
+      const userWorkspaces = await getUserWorkspaces(user.uid);
+      setWorkspaces(userWorkspaces);
+    } catch (err) {
+      console.error('Error loading workspaces:', err);
+    }
+  };
+
+  useEffect(() => {
+    if (workspaceId) {
+      setCurrentWorkspaceId(workspaceId);
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('waypoint-last-workspace', workspaceId);
+      }
+    }
+  }, [workspaceId]);
+
+  // When opening a workspace URL, link membership + refresh list
+  useEffect(() => {
+    if (!user || !currentWorkspaceId) return;
+
+    let cancelled = false;
+
+    const sync = async () => {
+      try {
+        await linkUserToWorkspace(user.uid, currentWorkspaceId);
+        if (!cancelled) {
+          await refreshWorkspaces();
+        }
+      } catch (err) {
+        // Not a member of this workspace, or rules blocked link
+        console.error('Error syncing workspace membership:', err);
+      }
+    };
+
+    void sync();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, currentWorkspaceId]);
+
+  // Initial workspace list load
   useEffect(() => {
     if (!user) {
       setWorkspaces([]);
@@ -48,63 +95,65 @@ export function WorkspaceProvider({
       return;
     }
 
-    // Query all workspaces where user is a member
-    // We need to check each workspace's members subcollection
-    // For simplicity, we'll use collectionGroup query
-    const membershipsQuery = query(
-      collection(db, 'workspaces'),
-    );
+    let cancelled = false;
 
-    // Instead, listen to all workspaces and filter by membership
     const loadWorkspaces = async () => {
+      setLoading(true);
       try {
-        // Use collectionGroup to find all member docs for this user
-        const memberDocsQuery = query(
-          collection(db, 'workspaces'),
-        );
-
-        // Simpler approach: listen to workspaces and check membership
-        const allWorkspacesSnap = await getDocs(memberDocsQuery);
-        const userWorkspaces: Workspace[] = [];
-
-        for (const wsDoc of allWorkspacesSnap.docs) {
-          const memberRef = doc(db, 'workspaces', wsDoc.id, 'members', user.uid);
-          // We'll check membership via snapshot
-          const memberSnap = await getDocs(
-            query(collection(db, 'workspaces', wsDoc.id, 'members'), where('__name__', '==', user.uid))
-          );
-          if (!memberSnap.empty) {
-            userWorkspaces.push({ id: wsDoc.id, ...wsDoc.data() } as Workspace);
-          }
+        const userWorkspaces = await getUserWorkspaces(user.uid);
+        if (!cancelled) {
+          setWorkspaces(userWorkspaces);
         }
-
-        setWorkspaces(userWorkspaces);
-        setLoading(false);
       } catch (err) {
         console.error('Error loading workspaces:', err);
-        setLoading(false);
+        if (!cancelled) {
+          setWorkspaces([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     };
 
-    loadWorkspaces();
+    void loadWorkspaces();
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
   // Listen for current workspace
   useEffect(() => {
-    if (!currentWorkspaceId) return;
+    if (!currentWorkspaceId) {
+      setCurrentWorkspace(null);
+      return;
+    }
 
-    const unsub = onSnapshot(doc(db, 'workspaces', currentWorkspaceId), (snapshot) => {
-      if (snapshot.exists()) {
-        setCurrentWorkspace({ id: snapshot.id, ...snapshot.data() } as Workspace);
+    const unsub = onSnapshot(
+      doc(db, 'workspaces', currentWorkspaceId),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          setCurrentWorkspace({ id: snapshot.id, ...snapshot.data() } as Workspace);
+        } else {
+          setCurrentWorkspace(null);
+        }
+      },
+      (err) => {
+        console.error('Error listening to workspace:', err);
+        setCurrentWorkspace(null);
       }
-    });
+    );
 
     return unsub;
   }, [currentWorkspaceId]);
 
   // Listen for members of current workspace
   useEffect(() => {
-    if (!currentWorkspaceId) return;
+    if (!currentWorkspaceId) {
+      setMembers([]);
+      return;
+    }
 
     const unsub = onSnapshot(
       collection(db, 'workspaces', currentWorkspaceId, 'members'),
@@ -113,20 +162,22 @@ export function WorkspaceProvider({
           (d) => ({ id: d.id, ...d.data() } as Member)
         );
         setMembers(membersList);
+      },
+      (err) => {
+        console.error('Error listening to members:', err);
+        setMembers([]);
       }
     );
 
     return unsub;
   }, [currentWorkspaceId]);
 
-  // Set current member from members list
   useEffect(() => {
     if (!user || members.length === 0) {
       setCurrentMember(null);
       return;
     }
-    const me = members.find((m) => m.id === user.uid) || null;
-    setCurrentMember(me);
+    setCurrentMember(members.find((m) => m.id === user.uid) || null);
   }, [user, members]);
 
   const userRole = currentMember?.role || null;
@@ -141,6 +192,7 @@ export function WorkspaceProvider({
         userRole,
         loading,
         setCurrentWorkspaceId,
+        refreshWorkspaces,
       }}
     >
       {children}

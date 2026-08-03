@@ -67,12 +67,19 @@ export function BoardColumnSkeleton() {
 }
 
 export function ProjectListSkeleton() {
+  const widths = ['w-[72%]', 'w-[58%]', 'w-[80%]', 'w-[64%]', 'w-[50%]'];
+
   return (
-    <div className="space-y-1 px-1">
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="flex items-center gap-2.5 px-3 py-2.5">
-          <Skeleton className="w-2.5 h-2.5 rounded-full" />
-          <Skeleton className="h-3.5 w-28" />
+    <div className="space-y-0.5" aria-hidden>
+      {widths.map((width, i) => (
+        <div key={i} className="sidebar-project-item" style={{ cursor: 'default', pointerEvents: 'none' }}>
+          <span
+            className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 overflow-hidden"
+            style={{ backgroundColor: 'var(--bg-surface-hover)' }}
+          >
+            <Skeleton className="w-2 h-2 !rounded-[3px]" />
+          </span>
+          <Skeleton className={`h-3.5 ${width} rounded-md`} />
         </div>
       ))}
     </div>
